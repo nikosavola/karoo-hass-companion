@@ -16,16 +16,44 @@ import javax.crypto.spec.PBEKeySpec
 data class Tokens(val accessToken: String, val refreshToken: String?, val expiresAtMs: Long)
 
 class TokenStore(context: Context) {
-    private val prefs = context.getSharedPreferences("protected_tokens", Context.MODE_PRIVATE)
-    private val keyAlias = "karoo_hass_tokens"
-    private val cipher = "AES/GCM/NoPadding"
+    private val store = KeystoreStringStore(context, "protected_tokens", "karoo_hass_tokens", "tokens")
 
-    fun save(tokens: Tokens) = prefs.edit().putString("tokens", encrypt("${tokens.accessToken}\u0000${tokens.refreshToken.orEmpty()}\u0000${tokens.expiresAtMs}")).apply()
+    fun save(tokens: Tokens) = store.save("${tokens.accessToken}\u0000${tokens.refreshToken.orEmpty()}\u0000${tokens.expiresAtMs}")
 
     fun load(): Tokens? =
-        prefs.getString("tokens", null)?.let(::decrypt)?.split('\u0000')?.let { values ->
+        store.load()?.split('\u0000')?.let { values ->
             values.takeIf { it.size == 3 }?.let { Tokens(it[0], it[1].ifBlank { null }, it[2].toLong()) }
         }
+
+    fun clear() = store.clear()
+}
+
+/**
+ * The path the rider's ride telemetry is posted to. It authorizes posting to
+ * their Home Assistant on its own, so it is stored like a token.
+ */
+class RideTelemetryWebhookStore(context: Context) {
+    private val store = KeystoreStringStore(context, "protected_webhook", "karoo_hass_webhook")
+
+    fun save(path: String) = store.save(path)
+
+    fun load(): String? = store.load()
+
+    fun clear() = store.clear()
+}
+
+/** One encrypted string in its own preferences file, under an Android Keystore AES-GCM key. */
+internal class KeystoreStringStore(
+    context: Context,
+    preferencesName: String,
+    private val keyAlias: String,
+    private val valueKey: String = "value",
+) {
+    private val prefs = context.getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
+
+    fun save(value: String) = prefs.edit().putString(valueKey, encrypt(value)).apply()
+
+    fun load(): String? = prefs.getString(valueKey, null)?.let(::decrypt)
 
     fun clear() = prefs.edit().clear().apply()
 
@@ -36,16 +64,22 @@ class TokenStore(context: Context) {
     )
 
     private fun encrypt(value: String): String {
-        val c = Cipher.getInstance(cipher)
+        val c = Cipher.getInstance(CIPHER)
         c.init(Cipher.ENCRYPT_MODE, key())
         return Base64.encodeToString(c.iv + c.doFinal(value.toByteArray()), Base64.NO_WRAP)
     }
 
     private fun decrypt(value: String): String {
         val input = Base64.decode(value, Base64.NO_WRAP)
-        val c = Cipher.getInstance(cipher)
-        c.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, input.copyOfRange(0, 12)))
-        return String(c.doFinal(input.copyOfRange(12, input.size)))
+        val c = Cipher.getInstance(CIPHER)
+        c.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(TAG_BITS, input.copyOfRange(0, IV_LENGTH)))
+        return String(c.doFinal(input.copyOfRange(IV_LENGTH, input.size)))
+    }
+
+    private companion object {
+        const val CIPHER = "AES/GCM/NoPadding"
+        const val IV_LENGTH = 12
+        const val TAG_BITS = 128
     }
 }
 

@@ -57,4 +57,12 @@
     <string name="position_preset_target_label">Target position</string>
     <string name="position_preset_invalid_target">Enter a whole number from 1 to 99.</string>
     <string name="position_preset_duplicate_target">This target is already in Quick Access.</string>
+    <string name="ride_telemetry_heading">Ride data</string>
+    <string name="ride_telemetry_toggle">Send ride data to Home Assistant</string>
+    <string name="ride_telemetry_description">While a ride is recording, the Karoo sends your ride state, distance, speed and estimated arrival time to a webhook you create in Home Assistant. Anyone who knows the webhook ID can post to your Home Assistant, so keep it secret. Your ride data is sent only while you leave this on.</string>
+    <string name="ride_telemetry_webhook_label">Home Assistant webhook ID</string>
+    <string name="ride_telemetry_save">Save ride data settings</string>
+    <string name="ride_telemetry_saved">Ride data settings saved</string>
+    <string name="ride_telemetry_webhook_required">Enter the webhook ID from your Home Assistant webhook trigger</string>
+    <string name="ride_telemetry_webhook_invalid">That does not look like a Home Assistant webhook ID</string>
 </resources>

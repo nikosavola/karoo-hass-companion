@@ -334,6 +334,8 @@ private fun HomeAssistantIcon(
     var url by remember(state.settings.origin) { mutableStateOf(state.settings.origin ?: "https://") }
     var pin by remember { mutableStateOf("") }
     var selectedPinMode by remember(state.settings.pinMode) { mutableStateOf(state.settings.pinMode) }
+    var telemetryEnabled by remember(state.settings.rideTelemetryEnabled) { mutableStateOf(state.settings.rideTelemetryEnabled) }
+    var webhookId by remember(state.telemetryWebhookId) { mutableStateOf(state.telemetryWebhookId.orEmpty()) }
     var error by remember { mutableStateOf<String?>(null) }
     var confirmation by remember { mutableStateOf<String?>(null) }
     var currentPin by remember { mutableStateOf("") }
@@ -464,6 +466,29 @@ private fun HomeAssistantIcon(
                             Text("Verifying PIN…")
                         }
                     }
+                }
+            }
+            item { Text(stringResource(R.string.ride_telemetry_heading)) }
+            item {
+                Row(Modifier.fillMaxWidth().clickable { telemetryEnabled = !telemetryEnabled }, verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(telemetryEnabled, { telemetryEnabled = !telemetryEnabled })
+                    Column {
+                        Text(stringResource(R.string.ride_telemetry_toggle))
+                        Text(stringResource(R.string.ride_telemetry_description), style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            item {
+                OutlinedTextField(
+                    webhookId,
+                    { webhookId = it },
+                    label = { Text(stringResource(R.string.ride_telemetry_webhook_label)) },
+                    singleLine = true,
+                )
+            }
+            item {
+                Button(onClick = { error = model.saveRideTelemetry(telemetryEnabled, webhookId) }) {
+                    Text(stringResource(R.string.ride_telemetry_save))
                 }
             }
         }

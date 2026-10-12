@@ -87,7 +87,17 @@ class DirectWifiTransport(context: Context) : HttpTransport {
 class KarooTransport(context: Context) : HttpTransport {
     // Binding to Karoo System Service is comparatively expensive. Only do it when the
     // user selected Companion fallback and a request actually needs that transport.
-    private val service by lazy { KarooSystemService(context.applicationContext).also { it.connect() } }
+    private val serviceDelegate = lazy { KarooSystemService(context.applicationContext).also { it.connect() } }
+    private val service by serviceDelegate
+
+    /**
+     * Releases the Karoo system binding, if a request ever took one. Safe to call more than
+     * once: unbinding a connection the Karoo system refused to make throws, and there is
+     * nothing left to release when it does.
+     */
+    fun disconnect() {
+        if (serviceDelegate.isInitialized()) runCatching { service.disconnect() }
+    }
 
     override suspend fun execute(request: HttpRequest): HttpResponse =
         try {

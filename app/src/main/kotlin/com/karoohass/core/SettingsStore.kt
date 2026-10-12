@@ -33,6 +33,7 @@ internal fun decodeSettings(value: String?): AppSettings =
             pinMode = PinMode.valueOf(root.optString("pinMode", PinMode.DISABLED.name)),
             rideEndNotificationEnabled = root.optBoolean("rideEndNotificationEnabled", true),
             soundFeedbackEnabled = root.optBoolean("soundFeedbackEnabled", false),
+            rideTelemetryEnabled = root.optBoolean("rideTelemetry", false),
             actions =
                 List(actions.length()) { i ->
                     actions.getJSONObject(i).let { item ->
@@ -69,6 +70,7 @@ internal fun encodeSettings(settings: AppSettings) =
         put("soundFeedbackEnabled", settings.soundFeedbackEnabled)
         put("onboardingStep", settings.onboardingStep.name)
         put("rideEndNotificationEnabled", settings.rideEndNotificationEnabled)
+        put("rideTelemetry", settings.rideTelemetryEnabled)
         put(
             "actions",
             JSONArray().apply {

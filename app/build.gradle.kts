@@ -94,6 +94,12 @@ android {
         buildConfig = true
         compose = true
     }
+    testOptions {
+        // Unit tests run on the JVM, where an android.util.Log call throws rather than
+        // logging. Ride telemetry logs the path it takes so a ride can be read back over
+        // adb, and that logging lives in code the unit tests exercise directly.
+        unitTests.isReturnDefaultValues = true
+    }
     // AGP 8.2 cannot 16 KB zip-align uncompressed native dependencies. Compressing
     // them is the Android-documented compatibility path until the build plugin moves.
     packaging {

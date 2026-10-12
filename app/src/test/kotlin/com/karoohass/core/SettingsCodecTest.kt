@@ -1,7 +1,9 @@
 package com.karoohass.core
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SettingsCodecTest {
@@ -17,6 +19,22 @@ class SettingsCodecTest {
             val updated = decoded.copy(connectionPolicy = ConnectionPolicy.ALLOW_COMPANION_FALLBACK)
             assertEquals(enabled, decodeSettings(encodeSettings(updated).toString()).rideEndNotificationEnabled)
         }
+    }
+
+    @Test fun `ride telemetry stays off for settings saved before it existed`() {
+        val settings = decodeSettings("""{"origin":"https://home.example:8123","pinMode":"WHOLE_APP","actions":[]}""")
+
+        assertFalse(settings.rideTelemetryEnabled)
+        assertEquals("https://home.example:8123", settings.origin)
+        assertEquals(PinMode.WHOLE_APP, settings.pinMode)
+    }
+
+    @Test fun `ride telemetry choice survives a save and load`() {
+        for (enabled in listOf(false, true)) {
+            val settings = AppSettings(rideTelemetryEnabled = enabled)
+            assertEquals(enabled, decodeSettings(encodeSettings(settings).toString()).rideTelemetryEnabled)
+        }
+        assertTrue(decodeSettings(encodeSettings(AppSettings(rideTelemetryEnabled = true)).toString()).rideTelemetryEnabled)
     }
 
     @Test fun `older saved actions decode without a position target`() {

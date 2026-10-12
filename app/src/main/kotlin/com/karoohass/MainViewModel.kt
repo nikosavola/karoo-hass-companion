@@ -32,7 +32,9 @@ import com.karoohass.network.KarooTransport
 import com.karoohass.network.PolicyTransport
 import com.karoohass.network.QuickAccessExecutor
 import com.karoohass.security.PinStore
+import com.karoohass.security.RideTelemetryWebhookStore
 import com.karoohass.security.TokenStore
+import com.karoohass.telemetry.normalizeWebhookId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -62,6 +64,7 @@ data class UiState(
     val authorizedUntil: Long = 0,
     val unlocking: Boolean = false,
     val wholeAppLocked: Boolean = false,
+    val telemetryWebhookId: String? = null,
 ) {
     val canDiscoverEntities: Boolean
         get() = wifiAvailable && !busy
@@ -141,6 +144,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val settingsStore = SettingsStore(application)
     private val tokens = TokenStore(application)
     private val pinStore = PinStore(application)
+    private val webhookStore = RideTelemetryWebhookStore(application)
     private val oauth = OAuthManager(application, tokens)
     private val rawSettings = settingsStore.settings
     private val screen = MutableStateFlow(Screen.HOME)
@@ -156,6 +160,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val authorizedUntil = MutableStateFlow(0L)
     private val unlocking = MutableStateFlow(false)
     private val wholeAppLocked = MutableStateFlow(true)
+    private val telemetryWebhookId = MutableStateFlow<String?>(null)
     private var appInForeground = false
     private var actionIntentGeneration = 0L
     private var authorizationUrl: String? = null
@@ -193,7 +198,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             },
             combine(message, pending, confirmation) { notice, request, confirmationRequest -> ActionUiState(notice, request, confirmationRequest) },
             combine(outcome, outcomeActionId, authorizedUntil, unlocking, wholeAppLocked) { result, actionId, auth, isUnlocking, isWholeAppLocked -> PinUiState(result, actionId, auth, isUnlocking, isWholeAppLocked) },
-        ) { settingsAndScreen, discovery, action, pin ->
+            telemetryWebhookId,
+        ) { settingsAndScreen, discovery, action, pin, webhookId ->
             UiState(
                 settings = settingsAndScreen.first,
                 snapshots = discovery.snapshots,
@@ -210,6 +216,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 authorizedUntil = pin.authorizedUntil,
                 unlocking = pin.unlocking,
                 wholeAppLocked = pin.wholeAppLocked,
+                telemetryWebhookId = webhookId,
             )
         }.stateIn(viewModelScope, SharingStarted.Eagerly, UiState())
 
@@ -233,6 +240,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         viewModelScope.launch {
             val persisted = rawSettings.first()
+            telemetryWebhookId.value = runCatching { webhookStore.load() }.getOrNull()
             wholeAppLocked.value = persisted.pinMode == PinMode.WHOLE_APP && persisted.origin != null
             val oauthOrigin = oauth.configuredOrigin()
             val hasTokens = runCatching { tokens.load() }.getOrNull() != null
@@ -366,6 +374,34 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             rawSettings.first { it.connectionPolicy == policy }
             checkHomeAssistantConnection()
         }
+
+    /**
+     * Saves the rider's ride telemetry choice. Returns what they need to fix, or null when
+     * the settings were saved.
+     */
+    fun saveRideTelemetry(
+        enabled: Boolean,
+        rawWebhookId: String,
+    ): String? {
+        val typed = rawWebhookId.trim()
+        val webhookId = normalizeWebhookId(typed)
+        // Only what gets stored and used has to be valid. Switching telemetry off has to
+        // work whatever the field holds, or a rider who mistyped an id could not stop their
+        // ride being posted.
+        if (enabled && typed.isNotEmpty() && webhookId == null) {
+            return getApplication<Application>().getString(R.string.ride_telemetry_webhook_invalid)
+        }
+        if (enabled && webhookId == null) {
+            return getApplication<Application>().getString(R.string.ride_telemetry_webhook_required)
+        }
+        viewModelScope.launch {
+            if (webhookId == null) webhookStore.clear() else webhookStore.save(webhookId)
+            telemetryWebhookId.value = webhookId
+            settingsStore.update { it.copy(rideTelemetryEnabled = enabled) }
+            message.value = getApplication<Application>().getString(R.string.ride_telemetry_saved)
+        }
+        return null
+    }
 
     fun saveOnboardingPolicy(policy: ConnectionPolicy) =
         viewModelScope.launch {
@@ -726,6 +762,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             oauth.revoke()
             pinStore.clear()
+            webhookStore.clear()
+            telemetryWebhookId.value = null
             settingsStore.update { AppSettings() }
             snapshots.value = emptyMap()
             entityDiscoveryStatus.value = EntityDiscoveryStatus.NOT_STARTED

@@ -5,6 +5,7 @@ import com.karoohass.BuildConfig
 import com.karoohass.MainActivity
 import com.karoohass.R
 import com.karoohass.core.SettingsStore
+import com.karoohass.telemetry.RideTelemetryRunner
 import io.hammerhead.karooext.KarooSystemService
 import io.hammerhead.karooext.extension.KarooExtension
 import io.hammerhead.karooext.models.RideState
@@ -21,6 +22,7 @@ class RideEndExtension : KarooExtension("karoo-hass", BuildConfig.VERSION_NAME) 
     private val detector = RideEndDetector()
     private var consumerId: String? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var telemetry: RideTelemetryRunner? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -55,9 +57,12 @@ class RideEndExtension : KarooExtension("karoo-hass", BuildConfig.VERSION_NAME) 
         karooSystem.connect { connected ->
             if (!connected) detector.reset()
         }
+        telemetry = RideTelemetryRunner(applicationContext, scope).also { it.start() }
     }
 
     override fun onDestroy() {
+        telemetry?.stop()
+        telemetry = null
         scope.cancel()
         consumerId?.let(karooSystem::removeConsumer)
         consumerId = null
