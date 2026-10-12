@@ -158,6 +158,53 @@ useful record of the intended scope but does not capture all later UX changes.
   full-width destructive button. It always presents a cancelable confirmation
   dialog before erasing data.
 
+## Ride telemetry
+
+- Ride telemetry runs inside the same Karoo extension service as the ride-end
+  shortcut, so it keeps running while a ride records, including while the rider
+  is on the Karoo's own ride screens. The extension provides no data field, map
+  layer, device, or bonus action of its own.
+- Ride telemetry is off until the rider enables it in Settings and enters the
+  webhook ID of a webhook trigger they created in Home Assistant. The setting
+  explains that the webhook ID is the only thing protecting the posted data.
+- The webhook ID is stored with Android Keystore encryption alongside the Home
+  Assistant tokens and is cleared when the account is erased. The rider can
+  paste either the webhook ID or the whole webhook URL.
+- While a ride is recording or paused, the app posts a JSON document to
+  `{origin}/api/webhook/{id}` at most once every 30 seconds. A ride state
+  change posts immediately and restarts that interval, and the end of a ride
+  posts one final `idle` document. A paused ride reports the pause and then
+  stays quiet until it resumes, and subscribing to the ride again after losing
+  its ride state posts again promptly.
+- A document carries the ride state, elapsed time, distance, speed, distance to
+  destination, estimated time to destination, and a UTC timestamp. Values the
+  Karoo is not currently reporting are left out of the document, and the
+  destination values appear only while the rider is on an active route.
+- Telemetry follows the connection policy selected for Quick Access. A document
+  that does not reach Home Assistant is dropped rather than queued, and
+  dropping one does not stop the rest of the ride from publishing. The document
+  that ends a ride is the exception: it is attempted a few times, and then
+  offered again at the publish interval up to a few times, because nothing
+  later corrects it. A ride that ends while Home Assistant is unreachable, with
+  no later ride update, stays marked as running in Home Assistant until the next
+  ride reports itself.
+- A field the Karoo stops reporting, including one it reports an error for,
+  disappears from later documents instead of keeping its last value, and stays
+  missing until the ride is subscribed again. If the Karoo stops reporting the
+  ride state itself, telemetry ends rather than repeating a state that may no
+  longer be true, and subscribes again, which is also what brings a lost field
+  back.
+- The ride Home Assistant was last told is running, and not yet told has ended,
+  is remembered on the Karoo, and only documents Home Assistant accepted are
+  remembered. A service restart mid-ride, or a ride that ends while the Karoo
+  cannot reach Home Assistant, still sends the document that ends the ride.
+- The service reads nothing from the Karoo while telemetry is switched off, and
+  starts reading when the rider switches it on.
+- Telemetry is independent of PIN protection. The PIN protects on-device
+  control, while telemetry is governed by its own setting.
+- The extension has no screen, so it reports what it is doing under one log tag,
+  `KarooHassTelemetry`, rather than in the app. The webhook id is never logged.
+
 ## Navigation and visual conventions
 
 - The Home Assistant title bar is intentionally omitted from the Quick Access
@@ -188,9 +235,15 @@ useful record of the intended scope but does not capture all later UX changes.
 
 - The app intentionally remains a curated control surface, not a Home
   Assistant dashboard or arbitrary service-call client.
+- Ride telemetry posts to a webhook the rider configures. The app creates no
+  Home Assistant entities, keeps no ride history, and queues nothing for later
+  delivery.
 - Entity management and discovery require direct Wi-Fi because the full state
   response can exceed the Companion transport's 100 KB limit.
 - Home Assistant state is retrieved through REST refresh/polling; the app does
   not maintain a WebSocket subscription.
 - Bundled icons are a curated domain-oriented set, not the full Material
   Design Icons catalog.
+- Two parts of ride telemetry need a physical Karoo to confirm: the Karoo's
+  unit for estimated time to destination, and that the Karoo keeps the
+  extension service running through a whole ride.

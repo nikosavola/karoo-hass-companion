@@ -15,6 +15,8 @@ Karoo Home Assistant Companion is a focused Home Assistant remote for the Hammer
 - Choose how the app accesses Home Assistant based on your needs: connect only when Karoo has Wi-Fi, or allow your paired phone to provide network access when Wi-Fi is unavailable.
 - Protect the whole app or selected controls with a PIN.
 - Confirm important actions before unlocking a door or opening a gate.
+- Send your ride state and estimated arrival time to Home Assistant while you
+  ride, for automations you build there.
 
 ## Privacy and sign-in
 
@@ -30,6 +32,7 @@ Assistant traffic.
 - Unlock the door without taking out your phone.
 - Turn on outdoor or entrance lights when coming home after dark.
 - Run a script near the end of your ride to prepare a comfortable temperature at home before you return.
+- Get a notification when you are about ten minutes from home.
 
 ## Screenshots
 

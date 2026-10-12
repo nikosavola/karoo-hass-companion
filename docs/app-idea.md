@@ -50,9 +50,11 @@ The product should let the user:
 - invoke simple actions and operate supported stateful devices;
 - choose whether PIN protection is disabled, applies to the whole app, or
   applies only to individually selected actions regardless of their Home
-  Assistant entity type; and
+  Assistant entity type;
 - understand whether an action was requested, failed, completed, or has an
-  uncertain outcome.
+  uncertain outcome; and
+- optionally publish their ride state and estimated arrival time to their Home
+  Assistant while a ride is recording, for automations they define themselves.
 
 The exact Home Assistant control types included should be at least scripts locks and covers, but probably all of the entity ypes but not in the v1?
 
@@ -71,6 +73,9 @@ At a product level, the intended experience is:
    access, or protects only the actions the user marked for protection.
 7. The app reports the result as clearly and honestly as the available Home
    Assistant information allows.
+8. If the rider enabled ride telemetry, the app publishes their ride state and
+   estimated arrival time to their Home Assistant while a ride is recording,
+   and their own automations decide what happens with it.
 
 Setup and control management should happen on the Karoo where practical, apart
 from authorization or account management that belongs to Home Assistant.
@@ -160,10 +165,13 @@ The product is not intended to be:
 - an arbitrary service-call or automation-building console;
 - a Home Assistant server-management client;
 - a background automation or delayed-action system;
-- a project-operated cloud relay or hosted smart-home service; or
-- a ride data field, map layer, or background tracking extension. A lightweight
-  ride-state listener may provide a notification shortcut after a ride ends;
-  it does not collect ride telemetry or execute home actions automatically.
+- a project-operated cloud relay or hosted smart-home service;
+- a ride data field, map layer, training log, or fitness analytics feature. A
+  lightweight ride-state listener may provide a notification shortcut after a
+  ride ends, and, only when the rider turns it on, publish their own ride state
+  and estimated arrival time to their own Home Assistant. It does not execute
+  home actions automatically; or
+- a Home Assistant integration, custom component, or add-on.
 
 ## Platform constraints
 
