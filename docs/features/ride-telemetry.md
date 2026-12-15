@@ -1,5 +1,10 @@
 # Ride telemetry to Home Assistant
 
+> The manual webhook and YAML setup below is replaced by [Karoo as a Home
+> Assistant device](karoo-device.md), which delivers the same ride data through
+> Home Assistant's mobile app integration. The ride data, schedule and transport
+> behavior described here still apply.
+
 ## Goal
 
 Let a rider publish their ride state and estimated time of arrival to Home
